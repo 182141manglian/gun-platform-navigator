@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gun Platform Navigator (Offline)</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --card: #141b24;
+    --border: #243040;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #2ea043;
+    --danger: #f85149;
+    --track: #58a6ff;
+    --arrow: #3fb950;
+  }
+  body.night-mode {
+    --bg: #040000;
+    --card: #120000;
+    --border: #3d0000;
+    --text: #ff2a2a;
+    --muted: #9c1a1a;
+    --accent: #cc0000;
+    --danger: #ff0000;
+    --track: #b30000;
+    --arrow: #ff1e1e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 60px; user-select: none; }
+
+  /* PIN Lock Screen */
+  #pinScreen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
+  }
+  .pin-box {
+    width: 100%; max-width: 320px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 22px; text-align: center;
+  }
+  .pin-input {
+    width: 100%; text-align: center; font-size: 24px; letter-spacing: 10px; padding: 10px;
+    margin: 14px 0; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;
+  }
+
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 14px; background: var(--card); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .title { font-weight: 900; font-size: 14px; letter-spacing: 0.6px; }
+  .sub { font-size: 10px; color: var(--muted); }
+
+  .btn {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 8px 11px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  body.night-mode .btn-primary { color: #000; background: #d40000; border-color: #ff2a2a; }
+  .btn-danger { border-color: var(--danger); color: var(--danger); }
+  .btn-sm { padding: 5px 8px; font-size: 11px; }
+  .btn-full { width: 100%; padding: 12px; font-size: 14px; }
+
+  .container { padding: 10px; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+
+  /* Telemetry Grids */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; text-align: center; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; text-align: center; }
+  .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 7px 4px; }
+  .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  .stat-val { font-size: 14px; font-weight: 900; margin-top: 2px; }
+
+  .dist-big { font-size: 36px; font-weight: 900; color: var(--arrow); text-align: center; line-height: 1.1; margin: 6px 0 2px; }
+  .turn-pill {
+    text-align: center; font-size: 13px; font-weight: 800; padding: 4px 10px;
+    border-radius: 20px; background: var(--bg); border: 1px solid var(--border);
+    width: fit-content; margin: 4px auto 10px;
+  }
+
+  /* Compass & Radar */
+  .view-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .tab-btn.active { background: var(--border); border-color: var(--text); }
+
+  #compassView { display: flex; flex-direction: column; align-items: center; padding: 6px 0 12px; }
+  .compass-ring {
+    width: 185px; height: 185px; border-radius: 50%; border: 3px solid var(--border);
+    display: flex; align-items: center; justify-content: center; position: relative; background: var(--bg);
+  }
+  .arrow-svg { width: 112px; height: 112px; transition: transform 0.2s linear; }
+  .mode-pill {
+    position: absolute; bottom: -10px; background: var(--card); border: 1px solid var(--border);
+    font-size: 9px; padding: 2px 8px; border-radius: 10px; color: var(--muted); font-weight: 800;
+  }
+
+  #radarView { display: none; flex-direction: column; align-items: center; }
+  canvas#radarCanvas {
+    width: 100%; max-width: 340px; height: 240px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+
+  /* Chips & Inputs */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    padding: 7px 11px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border);
+    font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  body.night-mode .chip.active { color: #000; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 7px; }
+  input, select {
+    width: 100%; padding: 9px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 13px;
+  }
+  .sec-title { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body class="night-mode">
+
+<!-- OFFLINE SHA-256 PIN LOCK -->
+<div id="pinScreen">
+  <div class="pin-box">
+    <div style="font-size:16px; font-weight:900;">GUN PLATFORM NAVIGATOR</div>
+    <div class="sub" style="margin-top:4px;">100% OFFLINE • AIRPLANE MODE READY</div>
+    <input type="password" inputmode="numeric" maxlength="6" id="pinInput" class="pin-input" placeholder="••••">
+    <button class="btn btn-primary btn-full" onclick="verifyPin()">🔓 UNLOCK</button>
+    <div class="hint" id="pinHint" style="margin-top:10px;">Default PIN: 1234</div>
+  </div>
+</div>
+
+<header>
+  <div>
+    <div class="title">GUN PLATFORM NAVIGATOR</div>
+    <div class="sub">OFFLINE GNSS • ORGANIC MAPS BRIDGE</div>
+  </div>
+  <div style="display:flex; gap:5px;">
+    <button class="btn btn-sm" id="btnVoice" onclick="toggleVoice()">🔊 ON</button>
+    <button class="btn btn-sm" id="btnNight" onclick="toggleNight()">🔴 Night</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Live GPS Status -->
+  <div class="card">
+    <div class="grid-3">
+      <div class="stat-box">
+        <div class="stat-label">GPS Accuracy</div>
+        <div class="stat-val" id="gpsAcc">Locking...</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Speed</div>
+        <div class="stat-val" id="gpsSpeed">0 km/h</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Veh Heading</div>
+        <div class="stat-val" id="gpsHead">---°</div>
+      </div>
+    </div>
+    <div class="row-between" style="margin-top:8px;">
+      <div style="font-size:11px; color:var(--muted);" id="liveCoords">Pos: Waiting for Satellite...</div>
+      <button class="btn btn-sm" id="btnSim" onclick="toggleSim()">▶ Sim Drive</button>
+    </div>
+  </div>
+
+  <!-- Main Tactical Navigation Card -->
+  <div class="card">
+    <div class="row-between">
+      <div>
+        <div class="stat-label">Active Gun Platform</div>
+        <div style="font-size:18px; font-weight:900;" id="activeTargetName">No Target</div>
+      </div>
+      <div style="font-size:11px; color:var(--muted); text-align:right;" id="activeTargetCoords">---</div>
+    </div>
+
+    <div class="dist-big" id="distDisplay">--- m</div>
+    <div class="turn-pill" id="turnDisplay">TURN: ---</div>
+
+    <!-- Bearing in Degrees & Mils -->
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="stat-box">
+        <div class="stat-label">Target Bearing (Deg)</div>
+        <div class="stat-val" id="brgDeg">---°</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Target Bearing (Mils)</div>
+        <div class="stat-val" id="brgMils">---- mils</div>
+      </div>
+    </div>
+
+    <!-- 1-Tap Organic Maps Road Navigation -->
+    <button class="btn btn-primary btn-full" style="margin-bottom:10px;" onclick="openInOrganicMaps()">
+      🗺️ Navigate Road in Organic Maps (1-Tap)
+    </button>
+
+    <div class="view-tabs">
+      <button class="btn btn-sm tab-btn active" id="tabCompass" onclick="switchView('compass')">🧭 Big Arrow (Off-Road)</button>
+      <button class="btn btn-sm tab-btn" id="tabRadar" onclick="switchView('radar')">📡 GPX Track Radar</button>
+    </div>
+
+    <!-- Big Arrow View -->
+    <div id="compassView">
+      <div class="compass-ring">
+        <svg class="arrow-svg" id="navArrow" viewBox="0 0 100 100">
+          <polygon points="50,6 84,88 50,70 16,88" fill="var(--arrow)"/>
+        </svg>
+        <div class="mode-pill" id="headingSource">WAITING FOR MOVE</div>
+      </div>
+    </div>
+
+    <!-- Radar View -->
+    <div id="radarView">
+      <canvas id="radarCanvas" width="340" height="240"></canvas>
+      <div style="display:flex; gap:8px; margin-top:8px; align-items:center;">
+        <button class="btn btn-sm" onclick="changeZoom(0.6)">➕ Zoom In</button>
+        <button class="btn btn-sm" onclick="changeZoom(1.5)">➖ Zoom Out</button>
+        <span style="font-size:11px; font-weight:800;" id="radarScale">Range: 300m</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gun Platforms List -->
+  <div class="card">
+    <div class="row-between">
+      <div class="sec-title">Gun Platforms (<span id="wptCount">0</span>)</div>
+      <button class="btn btn-sm btn-danger" onclick="clearAllData()">Clear All</button>
+    </div>
+    <div class="chips" id="wptList"></div>
+    <div class="hint" id="trackInfo">Recce Track: 0 pts loaded.</div>
+  </div>
+
+  <!-- Add Platform: Lat-Long / DSM (UTM) / ESM (Everest 1956) -->
+  <div class="card">
+    <div class="sec-title">Add Gun Platform (GR / Coordinates)</div>
+    <div class="form-row">
+      <input type="text" id="inName" placeholder="Name (G1, G2, CP)">
+      <select id="coordMode" onchange="toggleCoordInputs()">
+        <option value="latlon">Lat / Long (WGS-84)</option>
+        <option value="dsm">DSM (UTM WGS-84)</option>
+        <option value="esm">ESM (Indian Grid Everest)</option>
+      </select>
+    </div>
+
+    <!-- Mode 1: Lat/Lon -->
+    <div id="boxLatLon" class="form-row">
+      <input type="number" step="any" id="inLat" placeholder="Latitude (e.g. 30.9250)">
+      <input type="number" step="any" id="inLon" placeholder="Longitude (e.g. 74.6130)">
+    </div>
+
+    <!-- Mode 2: DSM (UTM) -->
+    <div id="boxDSM" class="hidden">
+      <select id="utmZone" style="margin-top:7px;">
+        <option value="42">UTM Zone 42N (J&K West / Rajasthan West)</option>
+        <option value="43" selected>UTM Zone 43N (Punjab / J&K / Rajasthan / MH)</option>
+        <option value="44">UTM Zone 44N (UP / MP / Central India)</option>
+        <option value="45">UTM Zone 45N (Bihar / Bengal / Sikkim)</option>
+        <option value="46">UTM Zone 46N (Assam / Arunachal / NE)</option>
+      </select>
+      <div class="form-row">
+        <input type="number" step="any" id="utmE" placeholder="Full Easting (m)">
+        <input type="number" step="any" id="utmN" placeholder="Full Northing (m)">
+      </div>
+    </div>
+
+    <!-- Mode 3: ESM (Indian Grid Everest 1956 -> WGS-84) -->
+    <div id="boxESM" class="hidden">
+      <select id="esmZone" style="margin-top:7px;">
+        <option value="IA" selected>Zone IA (J&K / Ladakh / North Punjab)</option>
+        <option value="IIA">Zone IIA (Punjab / Rajasthan / Delhi / UP W)</option>
+        <option value="IIB">Zone IIB (NE India / Assam / Arunachal)</option>
+        <option value="IIIA">Zone IIIA (MP / Maharashtra / Central)</option>
+        <option value="IVA">Zone IVA (South India)</option>
+      </select>
+      <div class="form-row">
+        <input type="number" step="any" id="esmE" placeholder="Full Easting (m)">
+        <input type="number" step="any" id="esmN" placeholder="Full Northing (m)">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <button class="btn btn-primary" onclick="addPlatform()">➕ Save Platform</button>
+      <button class="btn" onclick="markCurrentPos()">📍 Mark My GPS</button>
+    </div>
+  </div>
+
+  <!-- Recce GPX Import & Record -->
+  <div class="card">
+    <div class="sec-title" style="margin-bottom:7px;">Recce Route (.GPX Offline)</div>
+    <input type="file" id="gpxInput" accept=".gpx,.xml,application/gpx+xml" class="hidden" onchange="importGPX(event)">
+    <div class="form-row">
+      <button class="btn" onclick="document.getElementById('gpxInput').click()">📂 Import .GPX</button>
+      <button class="btn" id="btnRec" onclick="toggleRecord()">⏺ Record Recce</button>
+    </div>
+    <button class="btn btn-full" style="margin-top:7px;" onclick="exportGPX()">💾 Export Recce Track (.GPX)</button>
+  </div>
+
+  <!-- Security Settings -->
+  <div class="card">
+    <div class="row-between">
+      <div class="sec-title">Change Offline PIN</div>
+      <button class="btn btn-sm" onclick="lockApp()">🔒 Lock Now</button>
+    </div>
+    <div class="form-row">
+      <input type="password" inputmode="numeric" maxlength="6" id="newPin" placeholder="New 4-6 digit PIN">
+      <button class="btn" onclick="changePin()">Save PIN</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // --- OFFLINE SHA-256 PIN SECURITY ---
+  async function sha256(str) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function initPin() {
+    if (!localStorage.getItem('gpn_pin_hash')) {
+      localStorage.setItem('gpn_pin_hash', await sha256('1234'));
+    }
+  }
+  async function verifyPin() {
+    const val = document.getElementById('pinInput').value.trim();
+    const hash = await sha256(val);
+    if (hash === localStorage.getItem('gpn_pin_hash')) {
+      document.getElementById('pinScreen').classList.add('hidden');
+      document.getElementById('pinInput').value = '';
+    } else {
+      document.getElementById('pinHint').textContent = 'Wrong PIN! Try again.';
+    }
+  }
+  async function changePin() {
+    const np = document.getElementById('newPin').value.trim();
+    if (np.length < 4) return alert('Kam se kam 4 digit ka PIN daalein.');
+    localStorage.setItem('gpn_pin_hash', await sha256(np));
+    document.getElementById('newPin').value = '';
+    alert('PIN updated successfully!');
+  }
+  function lockApp() {
+    document.getElementById('pinHint').textContent = 'Enter PIN to unlock';
+    document.getElementById('pinScreen').classList.remove('hidden');
+  }
+
+  // --- STATE ---
+  let waypoints = JSON.parse(localStorage.getItem('gpn_wpts') || '[]');
+  let trackPoints = JSON.parse(localStorage.getItem('gpn_track') || '[]');
+  let activeIndex = waypoints.length ? 0 : -1;
+  let curPos = null;
+  let magHeading = null;
+  let voiceOn = true;
+  let lastSpokenStage = '';
+  let radarRangeMeters = 300;
+  let activeView = 'compass';
+  let isRecording = false;
+  let recordedTrack = [];
+  let simTimer = null;
+
+  if (waypoints.length === 0) {
+    waypoints = [
+      { name: 'Entry Pt', lat: 30.92350, lon: 74.61100 },
+      { name: 'G1', lat: 30.92510, lon: 74.61320 },
+      { name: 'G2', lat: 30.92545, lon: 74.61380 },
+      { name: 'G3', lat: 30.92580, lon: 74.61440 }
+    ];
+    activeIndex = 1;
+    saveData();
+  }
+
+  function saveData() {
+    localStorage.setItem('gpn_wpts', JSON.stringify(waypoints));
+    localStorage.setItem('gpn_track', JSON.stringify(trackPoints));
+    renderWaypoints();
+  }
+
+  // --- 1-TAP ORGANIC MAPS NAVIGATION (OFFLINE ANDROID INTENT) ---
+  function openInOrganicMaps() {
+    const t = waypoints[activeIndex];
+    if (!t) return alert('Pehle koi Gun Platform select karein.');
+    const label = encodeURIComponent(t.name);
+    // Opens Organic Maps offline on exact pin; tap "Route To" for instant turn-by-turn
+    window.location.href = `geo:${t.lat},${t.lon}?q=${t.lat},${t.lon}(${label})`;
+  }
+
+  // --- LIVE GNSS GPS ---
+  function startGPS() {
+    if (!navigator.geolocation) {
+      document.getElementById('gpsAcc').textContent = 'No GPS';
+      return;
+    }
+    navigator.geolocation.watchPosition(
+      pos => {
+        if (simTimer) return;
+        const c = pos.coords;
+        curPos = {
+          lat: c.latitude,
+          lon: c.longitude,
+          acc: c.accuracy,
+          speed: c.speed || 0,
+          heading: (c.heading !== null && !isNaN(c.heading) && (c.speed || 0) > 1.2) ? c.heading : null
+        };
+        if (isRecording) {
+          recordedTrack.push({ lat: c.latitude, lon: c.longitude });
+          trackPoints = [...recordedTrack];
+          document.getElementById('trackInfo').textContent = `Recording Recce: ${recordedTrack.length} pts`;
+        }
+        updateUI();
+      },
+      () => { document.getElementById('gpsAcc').textContent = 'Wait Lock'; },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+    );
+  }
+
+  window.addEventListener('deviceorientationabsolute', handleOrient, true);
+  window.addEventListener('deviceorientation', handleOrient, true);
+  function handleOrient(e) {
+    if (e.webkitCompassHeading !== undefined) magHeading = e.webkitCompassHeading;
+    else if (e.alpha !== null) magHeading = (360 - e.alpha) % 360;
+    if (curPos && curPos.heading === null) updateUI();
+  }
+
+  // --- MATH: DISTANCE, BEARING (DEG & 6400 MILS) ---
+  const toRad = d => d * Math.PI / 180;
+  const toDeg = r => r * 180 / Math.PI;
+
+  function calcDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function calcBearing(lat1, lon1, lat2, lon2) {
+    const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+    const x = Math.cos(toRad(lat1))*Math.sin(toRad(lat2)) - Math.sin(toRad(lat1))*Math.cos(toRad(lat2))*Math.cos(toRad(lon2 - lon1));
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+  }
+
+  // --- DSM (UTM WGS-84) TO LAT/LON ---
+  function utmToLatLon(E, N, zone) {
+    const a = 6378137.0, f = 1 / 298.257223563, k0 = 0.9996;
+    const e2 = 2*f - f*f, ep2 = e2 / (1 - e2);
+    const x = E - 500000.0, y = N;
+    const M = y / k0;
+    const mu = M / (a * (1 - e2/4 - 3*e2*e2/64 - 5*e2*e2*e2/256));
+    const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+    const phi1 = mu + (3*e1/2 - 27*e1**3/32)*Math.sin(2*mu)
+                    + (21*e1**2/16 - 55*e1**4/32)*Math.sin(4*mu)
+                    + (151*e1**3/96)*Math.sin(6*mu);
+    const C1 = ep2 * Math.cos(phi1)**2;
+    const T1 = Math.tan(phi1)**2;
+    const N1 = a / Math.sqrt(1 - e2 * Math.sin(phi1)**2);
+    const R1 = a * (1 - e2) / Math.pow(1 - e2 * Math.sin(phi1)**2, 1.5);
+    const D = x / (N1 * k0);
+    const lat = phi1 - (N1*Math.tan(phi1)/R1)*(D**2/2 - (5+3*T1+10*C1-4*C1**2-9*ep2)*D**4/24 + (61+90*T1+298*C1+45*T1**2-252*ep2-3*C1**2)*D**6/720);
+    const lon0 = toRad((zone - 1) * 6 - 180 + 3);
+    const lon = lon0 + (D - (1+2*T1+C1)*D**3/6 + (5-2*C1+28*T1-3*C1**2+8*ep2+24*T1**2)*D**5/120) / Math.cos(phi1);
+    return { lat: toDeg(lat), lon: toDeg(lon) };
+  }
+
+  // --- ESM (INDIAN GRID EVEREST 1956 LCC 1SP) TO WGS-84 (dX=295, dY=736, dZ=257) ---
+  const ESM_ZONES = {
+    IA:   { lat0: 32.5, lon0: 68.0, k0: 0.99878641, FE: 2743195.5, FN: 914398.5 },
+    IIA:  { lat0: 26.0, lon0: 74.0, k0: 0.99878641, FE: 2743195.5, FN: 914398.5 },
+    IIB:  { lat0: 26.0, lon0: 90.0, k0: 0.99878641, FE: 2743195.5, FN: 914398.5 },
+    IIIA: { lat0: 19.0, lon0: 80.0, k0: 0.99878641, FE: 2743195.5, FN: 914398.5 },
+    IVA:  { lat0: 12.0, lon0: 80.0, k0: 0.99878641, FE: 2743195.5, FN: 914398.5 }
+  };
+
+  function esmToWgs84(E, N, zoneKey) {
+    const z = ESM_ZONES[zoneKey];
+    const aE = 6377301.243, fE = 1 / 300.8017, e2E = 2*fE - fE*fE, eE = Math.sqrt(e2E);
+    const lat0 = toRad(z.lat0), lon0 = toRad(z.lon0);
+    const sin0 = Math.sin(lat0);
+    const m0 = Math.cos(lat0) / Math.sqrt(1 - e2E * sin0 * sin0);
+    const t0 = Math.tan(Math.PI/4 - lat0/2) / Math.pow((1 - eE*sin0)/(1 + eE*sin0), eE/2);
+    const n = sin0;
+    const F = m0 / (n * Math.pow(t0, n));
+    const r0 = aE * F * Math.pow(t0, n) * z.k0;
+    const dx = E - z.FE, dy = r0 - (N - z.FN);
+    const r = Math.sign(n) * Math.sqrt(dx*dx + dy*dy);
+    const theta = Math.atan2(dx, dy);
+    const t = Math.pow(r / (aE * F * z.k0), 1 / n);
+
+    let latE = Math.PI/2 - 2*Math.atan(t);
+    for (let i = 0; i < 7; i++) {
+      latE = Math.PI/2 - 2*Math.atan(t * Math.pow((1 - eE*Math.sin(latE))/(1 + eE*Math.sin(latE)), eE/2));
+    }
+    const lonE = lon0 + theta / n;
+
+    // Everest 1956 -> ECEF -> Shift (dX=295, dY=736, dZ=257) -> WGS-84
+    const vE = aE / Math.sqrt(1 - e2E * Math.sin(latE)**2);
+    const X = vE * Math.cos(latE) * Math.cos(lonE) + 295;
+    const Y = vE * Math.cos(latE) * Math.sin(lonE) + 736;
+    const Z = vE * (1 - e2E) * Math.sin(latE) + 257;
+
+    const aW = 6378137.0, fW = 1 / 298.257223563, e2W = 2*fW - fW*fW;
+    const p = Math.sqrt(X*X + Y*Y);
+    let latW = Math.atan2(Z, p * (1 - e2W));
+    for (let i = 0; i < 6; i++) {
+      const vW = aW / Math.sqrt(1 - e2W * Math.sin(latW)**2);
+      latW = Math.atan2(Z + e2W * vW * Math.sin(latW), p);
+    }
+    const lonW = Math.atan2(Y, X);
+    return { lat: toDeg(latW), lon: toDeg(lonW) };
+  }
+
+  // --- UPDATE UI ---
+  function updateUI() {
+    if (curPos) {
+      document.getElementById('gpsAcc').textContent = `±${Math.round(curPos.acc)}m`;
+      document.getElementById('gpsSpeed').textContent = `${Math.round((curPos.speed || 0) * 3.6)} km/h`;
+      document.getElementById('liveCoords').textContent = `Pos: ${curPos.lat.toFixed(5)}, ${curPos.lon.toFixed(5)}`;
+    }
+    const target = waypoints[activeIndex];
+    if (!target) {
+      document.getElementById('activeTargetName').textContent = 'No Target';
+      document.getElementById('activeTargetCoords').textContent = '---';
+      document.getElementById('distDisplay').textContent = '--- m';
+      return;
+    }
+    document.getElementById('activeTargetName').textContent = target.name;
+    document.getElementById('activeTargetCoords').textContent = `${target.lat.toFixed(5)}, ${target.lon.toFixed(5)}`;
+    if (!curPos) return;
+
+    const dist = calcDistance(curPos.lat, curPos.lon, target.lat, target.lon);
+    const bearing = calcBearing(curPos.lat, curPos.lon, target.lat, target.lon);
+    const mils = Math.round((bearing / 360) * 6400) % 6400;
+
+    let myHeading = 0, srcLabel = 'NORTH UP';
+    if (curPos.heading !== null) { myHeading = curPos.heading; srcLabel = 'GPS BEARING (MOVING)'; }
+    else if (magHeading !== null) { myHeading = magHeading; srcLabel = 'MAG COMPASS (STATIC)'; }
+
+    document.getElementById('gpsHead').textContent = `${Math.round(myHeading)}°`;
+    document.getElementById('headingSource').textContent = srcLabel;
+    document.getElementById('brgDeg').textContent = `${String(Math.round(bearing)).padStart(3, '0')}°`;
+    document.getElementById('brgMils').textContent = `${String(mils).padStart(4, '0')} mils`;
+
+    const relAngle = (bearing - myHeading + 360) % 360;
+    document.getElementById('navArrow').style.transform = `rotate(${relAngle}deg)`;
+    document.getElementById('distDisplay').textContent = dist >= 1000 ? `${(dist/1000).toFixed(2)} km` : `${Math.round(dist)} m`;
+
+    let turnTxt = 'STRAIGHT';
+    if (relAngle > 20 && relAngle < 160) turnTxt = 'RIGHT ↱';
+    else if (relAngle >= 160 && relAngle <= 200) turnTxt = 'TURN BACK ↺';
+    else if (relAngle > 200 && relAngle < 340) turnTxt = 'LEFT ↰';
+    document.getElementById('turnDisplay').textContent = `GO: ${turnTxt}`;
+
+    checkVoiceAlert(target.name, dist, turnTxt.replace(/[^A-Z ]/g, '').trim());
+    if (activeView === 'radar') drawRadar(myHeading);
+  }
+
+  function checkVoiceAlert(name, dist, turnTxt) {
+    if (!voiceOn || !('speechSynthesis' in window)) return;
+    let stage = '', msg = '';
+    if (dist <= 10) { stage = 'arrived'; msg = `${name} platform arrived. Halt.`; }
+    else if (dist <= 25) { stage = '25'; msg = `${name} 20 meters ${turnTxt}`; }
+    else if (dist <= 60) { stage = '50'; msg = `${name} 50 meters ${turnTxt}`; }
+    else if (dist <= 115) { stage = '100'; msg = `${name} 100 meters ${turnTxt}`; }
+    else if (dist <= 220) { stage = '200'; msg = `${name} 200 meters ahead`; }
+
+    if (stage && stage !== lastSpokenStage) {
+      lastSpokenStage = stage;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(msg));
+    }
+  }
+
+  // --- RADAR ---
+  function drawRadar(heading) {
+    const canvas = document.getElementById('radarCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height, cx = w/2, cy = h/2;
+    const isNight = document.body.classList.contains('night-mode');
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.strokeStyle = isNight ? '#3d0000' : '#243040';
+    [0.33, 0.66, 1].forEach(f => {
+      ctx.beginPath(); ctx.arc(cx, cy, (Math.min(cx, cy)-10)*f, 0, Math.PI*2); ctx.stroke();
+    });
+    if (!curPos) return;
+    const scale = (Math.min(cx, cy)-14) / radarRangeMeters;
+    const toXY = (lat, lon) => {
+      const d = calcDistance(curPos.lat, curPos.lon, lat, lon);
+      const b = calcBearing(curPos.lat, curPos.lon, lat, lon);
+      const rel = toRad(b - heading);
+      return { x: cx + Math.sin(rel)*d*scale, y: cy - Math.cos(rel)*d*scale };
+    };
+
+    if (trackPoints.length > 1) {
+      ctx.strokeStyle = isNight ? '#cc0000' : '#58a6ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      trackPoints.forEach((pt, i) => {
+        const p = toXY(pt.lat, pt.lon);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+    }
+    waypoints.forEach((wp, i) => {
+      const p = toXY(wp.lat, wp.lon);
+      ctx.fillStyle = i === activeIndex ? (isNight ? '#ff2a2a' : '#3fb950') : (isNight ? '#880000' : '#d29922');
+      ctx.beginPath(); ctx.arc(p.x, p.y, i === activeIndex ? 6 : 4, 0, Math.PI*2); ctx.fill();
+      ctx.font = 'bold 11px sans-serif'; ctx.fillText(wp.name, p.x + 8, p.y + 4);
+    });
+    ctx.fillStyle = isNight ? '#ff6666' : '#ffffff';
+    ctx.beginPath(); ctx.moveTo(cx, cy-9); ctx.lineTo(cx+6, cy+7); ctx.lineTo(cx-6, cy+7); ctx.closePath(); ctx.fill();
+  }
+
+  // --- INPUTS & WAYPOINTS ---
+  function toggleCoordInputs() {
+    const m = document.getElementById('coordMode').value;
+    document.getElementById('boxLatLon').classList.toggle('hidden', m !== 'latlon');
+    document.getElementById('boxDSM').classList.toggle('hidden', m !== 'dsm');
+    document.getElementById('boxESM').classList.toggle('hidden', m !== 'esm');
+  }
+
+  function addPlatform() {
+    const name = document.getElementById('inName').value.trim() || `G${waypoints.length + 1}`;
+    const mode = document.getElementById('coordMode').value;
+    let res = null;
+    if (mode === 'latlon') {
+      const lat = parseFloat(document.getElementById('inLat').value);
+      const lon = parseFloat(document.getElementById('inLon').value);
+      if (isNaN(lat) || isNaN(lon)) return alert('Sahi Lat/Long daalein.');
+      res = { lat, lon };
+    } else if (mode === 'dsm') {
+      const E = parseFloat(document.getElementById('utmE').value);
+      const N = parseFloat(document.getElementById('utmN').value);
+      const zone = parseInt(document.getElementById('utmZone').value, 10);
+      if (isNaN(E) || isNaN(N)) return alert('Sahi UTM Easting aur Northing daalein.');
+      res = utmToLatLon(E, N, zone);
+    } else if (mode === 'esm') {
+      const E = parseFloat(document.getElementById('esmE').value);
+      const N = parseFloat(document.getElementById('esmN').value);
+      const zone = document.getElementById('esmZone').value;
+      if (isNaN(E) || isNaN(N)) return alert('Sahi Indian Grid Easting aur Northing daalein.');
+      res = esmToWgs84(E, N, zone);
+    }
+    waypoints.push({ name, lat: res.lat, lon: res.lon });
+    activeIndex = waypoints.length - 1;
+    lastSpokenStage = '';
+    document.getElementById('inName').value = '';
+    saveData(); updateUI();
+  }
+
+  function markCurrentPos() {
+    if (!curPos) return alert('Abhi GPS lock nahi hua hai.');
+    const name = document.getElementById('inName').value.trim() || `G${waypoints.length + 1}`;
+    waypoints.push({ name, lat: curPos.lat, lon: curPos.lon });
+    activeIndex = waypoints.length - 1;
+    saveData(); updateUI();
+  }
+
+  function renderWaypoints() {
+    document.getElementById('wptCount').textContent = waypoints.length;
+    document.getElementById('trackInfo').textContent = `Recce Track: ${trackPoints.length} pts loaded.`;
+    const box = document.getElementById('wptList');
+    box.innerHTML = '';
+    waypoints.forEach((w, i) => {
+      const el = document.createElement('div');
+      el.className = 'chip' + (i === activeIndex ? ' active' : '');
+      el.textContent = w.name;
+      el.onclick = () => { activeIndex = i; lastSpokenStage = ''; renderWaypoints(); updateUI(); };
+      box.appendChild(el);
+    });
+  }
+
+  // --- GPX IMPORT / RECORD / EXPORT ---
+  function importGPX(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const xml = new DOMParser().parseFromString(e.target.result, 'text/xml');
+      const nw = [], nt = [];
+      xml.querySelectorAll('wpt').forEach((n, idx) => {
+        const lat = parseFloat(n.getAttribute('lat')), lon = parseFloat(n.getAttribute('lon'));
+        const nm = n.querySelector('name') ? n.querySelector('name').textContent.trim() : `WPT-${idx+1}`;
+        if (!isNaN(lat) && !isNaN(lon)) nw.push({ name: nm, lat, lon });
+      });
+      xml.querySelectorAll('trkpt, rtept').forEach(n => {
+        const lat = parseFloat(n.getAttribute('lat')), lon = parseFloat(n.getAttribute('lon'));
+        if (!isNaN(lat) && !isNaN(lon)) nt.push({ lat, lon });
+      });
+      if (nw.length) { waypoints = nw; activeIndex = 0; lastSpokenStage = ''; }
+      if (nt.length) trackPoints = nt;
+      saveData(); updateUI();
+      alert(`GPX Loaded: ${nw.length} Waypoints, ${nt.length} Track Pts`);
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  }
+
+  function toggleRecord() {
+    isRecording = !isRecording;
+    const btn = document.getElementById('btnRec');
+    if (isRecording) { recordedTrack = []; btn.textContent = '⏹ Stop Rec'; btn.classList.add('btn-danger'); }
+    else { btn.textContent = '⏺ Record Recce'; btn.classList.remove('btn-danger'); saveData(); }
+  }
+
+  function exportGPX() {
+    let gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GunPlatformNavigator">\n`;
+    waypoints.forEach(w => { gpx += `  <wpt lat="${w.lat}" lon="${w.lon}"><name>${w.name}</name></wpt>\n`; });
+    if (trackPoints.length) {
+      gpx += `  <trk><name>Recce Route</name><trkseg>\n`;
+      trackPoints.forEach(p => { gpx += `    <trkpt lat="${p.lat}" lon="${p.lon}"></trkpt>\n`; });
+      gpx += `  </trkseg></trk>\n`;
+    }
+    gpx += `</gpx>`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
+    a.download = `Recce_GunArea_${Date.now()}.gpx`;
+    a.click();
+  }
+
+  function clearAllData() {
+    if (!confirm('Saare Platforms aur Track delete karein?')) return;
+    waypoints = []; trackPoints = []; activeIndex = -1; saveData(); updateUI();
+  }
+  function switchView(v) {
+    activeView = v;
+    document.getElementById('compassView').style.display = v === 'compass' ? 'flex' : 'none';
+    document.getElementById('radarView').style.display = v === 'radar' ? 'flex' : 'none';
+    document.getElementById('tabCompass').classList.toggle('active', v === 'compass');
+    document.getElementById('tabRadar').classList.toggle('active', v === 'radar');
+    updateUI();
+  }
+  function changeZoom(m) {
+    radarRangeMeters = Math.max(50, Math.min(3000, Math.round(radarRangeMeters * m)));
+    document.getElementById('radarScale').textContent = `Range: ${radarRangeMeters}m`;
+    updateUI();
+  }
+  function toggleNight() {
+    document.body.classList.toggle('night-mode');
+    document.getElementById('btnNight').textContent = document.body.classList.contains('night-mode') ? '🔴 Night' : '☀️ Day';
+    updateUI();
+  }
+  function toggleVoice() {
+    voiceOn = !voiceOn;
+    document.getElementById('btnVoice').textContent = voiceOn ? '🔊 ON' : '🔇 OFF';
+  }
+  function toggleSim() {
+    const btn = document.getElementById('btnSim');
+    if (simTimer) { clearInterval(simTimer); simTimer = null; btn.textContent = '▶ Sim Drive'; return; }
+    const t = waypoints[activeIndex];
+    if (!t) return alert('Target select karein.');
+    curPos = { lat: t.lat - 0.0022, lon: t.lon - 0.0018, acc: 4, speed: 5.5, heading: 35 };
+    lastSpokenStage = '';
+    btn.textContent = '⏹ Stop Sim';
+    simTimer = setInterval(() => {
+      const target = waypoints[activeIndex];
+      if (!target) return;
+      const d = calcDistance(curPos.lat, curPos.lon, target.lat, target.lon);
+      if (d < 6) { clearInterval(simTimer); simTimer = null; btn.textContent = '▶ Sim Drive'; return; }
+      curPos.heading = calcBearing(curPos.lat, curPos.lon, target.lat, target.lon);
+      curPos.lat += (target.lat - curPos.lat) * 0.08;
+      curPos.lon += (target.lon - curPos.lon) * 0.08;
+      updateUI();
+    }, 600);
+  }
+
+  initPin();
+  renderWaypoints();
+  startGPS();
+</script>
+</body>
+</html>
